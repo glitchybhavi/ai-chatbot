@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+</html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Persona AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+    <div class="main-container">
+        <header class="chat-header">
+            <div class="logo-area">
+                <div class="logo-icon">✨</div>
+                <h1>Persona AI</h1>
+            </div>
+            
+            <div class="controls">
+                <label for="personality-select">Choose Personality</label>
+                <div class="select-wrapper">
+                    <select id="personality-select">
+                        <option value="junior_guide" selected>Loading personalities...</option>
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <div class="chat-interface">
+            <div class="messages-container" id="messages">
+                <div class="message bot">
+                    <div class="avatar">🤖</div>
+                    <div class="text">
+                        Hello! Pick a personality from the menu and let's start chatting.
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="userInput" placeholder="Type a message..." autocomplete="off">
+                <button onclick="sendMessage()" id="sendBtn">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const messagesBox = document.getElementById("messages");
+        const personalitySelect = document.getElementById("personality-select");
+
+        // 1. Fetch Personalities from Python Backend on Load
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const response = await fetch('/personalities');
+                const data = await response.json();
+                
+                personalitySelect.innerHTML = '';
+
+                for (const [key, name] of Object.entries(data.options)) {
+                    const option = document.createElement("option");
+                    option.value = key;
+                    option.textContent = name;
+                    personalitySelect.appendChild(option);
+                }
+            } catch (err) {
+                console.error("Failed to load personalities", err);
+                personalitySelect.innerHTML = '<option value="junior_guide">Junior Guide (Default)</option>';
+            }
+        });
+
+        function addMessage(text, sender) {
+            const msgDiv = document.createElement("div");
+            msgDiv.className = `message ${sender}`;
+            
+            const avatar = document.createElement("div");
+            avatar.className = "avatar";
+            avatar.textContent = sender === "user" ? "👤" : "✨";
+            
+            const textDiv = document.createElement("div");
+            textDiv.className = "text";
+            textDiv.innerHTML = text.replace(/\n/g, "<br>");
+
+            if (sender === "user") {
+                msgDiv.appendChild(textDiv);
+                msgDiv.appendChild(avatar);
+            } else {
+                msgDiv.appendChild(avatar);
+                msgDiv.appendChild(textDiv);
+            }
+
+            messagesBox.appendChild(msgDiv);
+            messagesBox.scrollTop = messagesBox.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById("userInput");
+            const text = input.value.trim();
+            const personalityId = personalitySelect.value;
+
+            if (!text) return;
+
+            addMessage(text, "user");
+            input.value = "";
+            input.focus();
+
+            try {
+                const response = await fetch("/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        message: text,
+                        personality_id: personalityId
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.response) {
+                    addMessage(data.response, "bot");
+                } else {
+                    addMessage("Error: Something went wrong.", "bot");
+                }
+
+            } catch (err) {
+                addMessage("Network Error: Is the server running?", "bot");
+            }
+        }
+
+        document.getElementById("userInput").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") sendMessage();
+        });
+    </script>
+</body>
+</html>
